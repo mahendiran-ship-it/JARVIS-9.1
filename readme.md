@@ -1,6 +1,8 @@
 # ⚙️ MARK LIV (54)
 ### The Ultimate Cross-Platform Personal AI Assistant — By FatihMakes
 
+**Maintained by [Mahend](https://github.com/mahendiran-ship-it).**
+
 > 📺 **[Watch the full setup video on YouTube](https://www.youtube.com/@FatihMakes)**
 
 A real-time voice AI that can hear, see, speak, and control your computer — on any OS. Supports Windows, macOS, and Linux. Built on the Gemini Live API for native audio streaming, delivering zero subscriptions and total digital autonomy.
@@ -278,8 +280,8 @@ It is held in memory only, deliberately: writing it to disk would make a fresh l
 ## ⚡ Quick Start
 
 ```bash
-git clone https://github.com/FatihMakes/Mark-LIV.git
-cd Mark-LIV
+git clone https://github.com/mahendiran-ship-it/JARVIS-9.1.git
+cd JARVIS-9.1
 python setup.py        # installs deps for YOUR OS + the browser automation engine
 python main.py
 ```
@@ -403,5 +405,6 @@ Engineered by a developer building a real-world JARVIS-style assistant.
 
 | Platform | Link |
 | --- | --- |
+| GitHub | [mahendiran-ship-it](https://github.com/mahendiran-ship-it) |
 | YouTube | [@FatihMakes](https://www.youtube.com/@FatihMakes) |
 | Instagram | [@fatihmakes](https://www.instagram.com/fatihmakes) |
