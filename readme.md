@@ -1,9 +1,8 @@
-# ⚙️ MARK LIV (54)
-### The Ultimate Cross-Platform Personal AI Assistant — By FatihMakes
+
+### The Ultimate Cross-Platform Personal AI Assistant 
 
 **Maintained by [Mahend](https://github.com/mahendiran-ship-it).**
 
-> 📺 **[Watch the full setup video on YouTube](https://www.youtube.com/@FatihMakes)**
 
 A real-time voice AI that can hear, see, speak, and control your computer — on any OS. Supports Windows, macOS, and Linux. Built on the Gemini Live API for native audio streaming, delivering zero subscriptions and total digital autonomy.
 
@@ -391,11 +390,6 @@ Your voice is streamed to Google's Gemini Live API while a session is open; that
 
 ---
 
-## ⚠️ License
-
-Personal and non-commercial use only.
-Licensed under **[Creative Commons BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/)**.
-
 ---
 
 ## 👤 Connect with the Creator
@@ -406,5 +400,3 @@ Engineered by a developer building a real-world JARVIS-style assistant.
 | Platform | Link |
 | --- | --- |
 | GitHub | [mahendiran-ship-it](https://github.com/mahendiran-ship-it) |
-| YouTube | [@FatihMakes](https://www.youtube.com/@FatihMakes) |
-| Instagram | [@fatihmakes](https://www.instagram.com/fatihmakes) |
