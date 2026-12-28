@@ -50,3 +50,8 @@ downloads/
 screenshots/
 .jarvis_backups/
 scratch/
+
+
+# Sensitive credentials
+config/api_keys.json
+config/certs/
