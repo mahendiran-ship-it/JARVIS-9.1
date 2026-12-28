@@ -71,7 +71,7 @@ It's not just an assistant — it's an extension of your digital life.
 | 📂 File Processor | Read, summarize, and answer questions about local files |
 | 💻 Code Helper | Inline code review, debugging, and generation |
 | 🌐 Browser Control | Open URLs, navigate tabs, and interact with the browser by voice |
-| 📨 Send Message | Compose and send messages through WhatsApp, Telegram, and more |
+| 📨 Send Message | WhatsApp requires a saved contact and your confirmation, then opens a prefilled chat for you to send manually; other platforms retain their existing desktop flow |
 | 🎬 YouTube Control | Search, play, and control YouTube playback by voice |
 | 🖱️ Desktop Control | Taskbar, window management, and desktop-level operations |
 | 🧑‍💻 Silent Language Memory | Detects spoken language on first use — all future sessions adapt automatically |
@@ -79,6 +79,12 @@ It's not just an assistant — it's an extension of your digital life.
 | ⚡ Auto-Start on Boot | Registers with the OS startup system (registry / LaunchAgent / .desktop) |
 | 📋 Clipboard Intelligence | Copy any text → floating panel with Translate / Summarise / Explain / Fix |
 | 🪪 Assistant Customization | Change the assistant name, your name, voice, and colour from the UI — takes effect immediately |
+
+---
+
+### WhatsApp automation
+
+WhatsApp messaging is intentionally click-to-chat only: JARVIS previews the exact recipient and text, asks for confirmation, and leaves the final **Send** action to you. Personal WhatsApp voice calls are not supported by the current integration. See [the WhatsApp automation guide](docs/whatsapp-automation.md) for setup, privacy, and account limitations.
 
 ---
 

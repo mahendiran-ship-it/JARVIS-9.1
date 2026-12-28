@@ -39,6 +39,7 @@ import re
 import threading
 import time
 import json
+import sqlite3
 import sys
 import traceback
 from datetime import datetime
@@ -612,6 +613,16 @@ class JarvisLive:
         self._tuned_live    = True  # turn-taking / media / thinking knobs; same fallback
 
         _base_dir = Path(__file__).resolve().parent
+        self.whatsapp_controller = None
+        try:
+            from modules.whatsapp import WhatsAppController
+            self.whatsapp_controller = WhatsAppController(
+                _base_dir / "memory" / "whatsapp.db"
+            )
+        except (OSError, sqlite3.Error) as e:
+            print(f"[WhatsApp] Disabled: local contact storage is unavailable: {e}")
+        self.ui.whatsapp_controller = self.whatsapp_controller
+
         _inline_names = {t["name"] for t in TOOL_DECLARATIONS}
 
         # File-backed tools: every actions/*.py with a TOOL dict, discovered the
@@ -2083,6 +2094,7 @@ class JarvisLive:
         try:
             from dashboard.server import DashboardServer
             self._dashboard = DashboardServer()
+            self._dashboard.set_whatsapp_controller(self.whatsapp_controller)
             self._dashboard.set_connect_callback(self._on_phone_connected)
             asyncio.create_task(self._dashboard.serve())
             # Runs for the whole lifetime, not just inside an active session

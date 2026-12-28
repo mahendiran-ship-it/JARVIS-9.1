@@ -21,7 +21,7 @@ from pathlib import Path
 _DEPS_OK = False
 try:
     from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
-    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse
+    from fastapi.responses import HTMLResponse, JSONResponse, FileResponse, Response
     import uvicorn
     _DEPS_OK = True
 except ImportError:
@@ -465,6 +465,7 @@ class DashboardServer:
         self._command_queue               = asyncio.Queue()
         self._wake_callback               = None
         self._connect_callback            = None
+        self._whatsapp_controller         = None
         self._pending_keys: dict[str, float] = {}
         self._device_sessions: dict[str, dict] = {}  # device_token → {session_key}
         self._phone_audio_queue: asyncio.Queue    = asyncio.Queue(maxsize=200)
@@ -519,6 +520,9 @@ class DashboardServer:
     def set_connect_callback(self, fn) -> None:
         self._connect_callback = fn
 
+    def set_whatsapp_controller(self, controller) -> None:
+        self._whatsapp_controller = controller
+
     # ── broadcast ────────────────────────────────────────────────────────
 
     async def broadcast(self, msg: dict) -> None:
@@ -541,6 +545,16 @@ class DashboardServer:
         def _auth(req: Request) -> bool:
             tok = req.headers.get("authorization", "").removeprefix("Bearer ").strip()
             return bool(tok) and tok in self._tokens
+
+        def _whatsapp(req: Request):
+            if not _auth(req):
+                return None, JSONResponse({"error": "Unauthorized"}, status_code=401)
+            if self._whatsapp_controller is None:
+                return None, JSONResponse(
+                    {"error": "WhatsApp support is unavailable because local storage did not initialize."},
+                    status_code=503,
+                )
+            return self._whatsapp_controller, None
 
         # serve CryptoJS from local cache, fallback to CDN redirect
         @app.get("/static/crypto.js")
@@ -690,6 +704,224 @@ class DashboardServer:
             if self._wake_callback:
                 self._wake_callback()
             return JSONResponse({"ok": True})
+
+        @app.get("/api/whatsapp/status")
+        async def whatsapp_status(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            return JSONResponse(controller.status())
+
+        @app.get("/api/whatsapp/contacts")
+        async def whatsapp_contacts(req: Request, q: str = ""):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            return JSONResponse([
+                {
+                    "contact_id": contact.contact_id,
+                    "name": contact.name,
+                    "phone": contact.phone_e164,
+                }
+                for contact in controller.contacts.search(q)
+            ])
+
+        @app.post("/api/whatsapp/contacts")
+        async def whatsapp_add_contact(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "Expected a contact object."}, status_code=400)
+            try:
+                contact = controller.contacts.add_contact(
+                    str(body.get("name") or ""),
+                    str(body.get("phone") or ""),
+                )
+            except ValueError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            return JSONResponse(
+                {
+                    "contact_id": contact.contact_id,
+                    "name": contact.name,
+                    "phone": contact.phone_e164,
+                },
+                status_code=201,
+            )
+
+        @app.post("/api/whatsapp/messages/preview")
+        async def whatsapp_message_preview(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "Expected a message object."}, status_code=400)
+            from modules.whatsapp.contact_manager import AmbiguousContactError
+            try:
+                preview = controller.prepare_message(
+                    str(body.get("recipient") or ""),
+                    str(body.get("message") or ""),
+                )
+            except AmbiguousContactError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=409)
+            except LookupError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=404)
+            except ValueError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            return JSONResponse(preview)
+
+        @app.post("/api/whatsapp/messages/confirm")
+        async def whatsapp_message_confirm(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict) or not body.get("request_id"):
+                return JSONResponse({"error": "A request_id is required."}, status_code=400)
+            from modules.whatsapp.permission_manager import PendingActionError
+            try:
+                result = controller.confirm_message(str(body["request_id"]))
+            except PendingActionError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=410)
+            except RuntimeError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=502)
+            return JSONResponse(result)
+
+        @app.post("/api/whatsapp/messages/cancel")
+        async def whatsapp_message_cancel(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict) or not body.get("request_id"):
+                return JSONResponse({"error": "A request_id is required."}, status_code=400)
+            from modules.whatsapp.permission_manager import PendingActionError
+            try:
+                result = controller.cancel_message(str(body["request_id"]))
+            except PendingActionError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=410)
+            return JSONResponse(result)
+
+        @app.post("/api/whatsapp/calls/preview")
+        async def whatsapp_call_preview(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "Expected a call preview object."}, status_code=400)
+            from modules.whatsapp.contact_manager import AmbiguousContactError
+            try:
+                preview = controller.prepare_call(
+                    str(body.get("recipient") or ""),
+                    str(body.get("message") or ""),
+                    str(body.get("voice") or "en-US-GuyNeural"),
+                )
+            except AmbiguousContactError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=409)
+            except LookupError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=404)
+            except ValueError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            return JSONResponse(preview)
+
+        @app.post("/api/whatsapp/calls/audio")
+        async def whatsapp_call_audio(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict) or not body.get("request_id"):
+                return JSONResponse({"error": "A request_id is required."}, status_code=400)
+            try:
+                speed = float(body.get("speed", 1.0))
+            except (TypeError, ValueError):
+                return JSONResponse({"error": "Speech speed must be numeric."}, status_code=400)
+            from modules.whatsapp.permission_manager import PendingActionError
+            from modules.whatsapp.speech_engine import SpeechPreviewError
+            try:
+                audio = await controller.synthesize_call_preview(
+                    str(body["request_id"]),
+                    str(body.get("voice") or "en-US-GuyNeural"),
+                    speed,
+                )
+            except PendingActionError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=410)
+            except ValueError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=400)
+            except SpeechPreviewError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=503)
+            return Response(
+                content=audio,
+                media_type="audio/mpeg",
+                headers={"Cache-Control": "no-store"},
+            )
+
+        @app.post("/api/whatsapp/calls/confirm")
+        async def whatsapp_call_confirm(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict) or not body.get("request_id"):
+                return JSONResponse({"error": "A request_id is required."}, status_code=400)
+            from modules.whatsapp.permission_manager import PendingActionError
+            try:
+                result = controller.confirm_call(str(body["request_id"]))
+            except PendingActionError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=410)
+            return JSONResponse(
+                result,
+                status_code=409 if result["state"] == "FAILED" else 200,
+            )
+
+        @app.post("/api/whatsapp/calls/cancel")
+        async def whatsapp_call_cancel(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict) or not body.get("request_id"):
+                return JSONResponse({"error": "A request_id is required."}, status_code=400)
+            from modules.whatsapp.permission_manager import PendingActionError
+            try:
+                result = controller.cancel_call(str(body["request_id"]))
+            except PendingActionError as exc:
+                return JSONResponse({"error": str(exc)}, status_code=410)
+            return JSONResponse(result)
+
+        @app.get("/api/whatsapp/history")
+        async def whatsapp_history(req: Request, limit: int = 20):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            return JSONResponse(controller.history(limit))
 
         # ── Phone mic real-time audio → Gemini Live ──────────────────────────
 

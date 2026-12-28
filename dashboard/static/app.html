@@ -50,6 +50,33 @@
     .enc-badge.on  { display: block; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); color: var(--green); }
     .enc-badge.off { display: block; background: rgba(255,100,100,0.08); border: 1px solid rgba(255,100,100,0.2); color: #f87171; }
     .url { font-size: 10px; font-family: monospace; color: var(--muted); padding: 4px 9px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+    #wa-open { padding: 7px 10px; background: var(--adim); border: 1px solid rgba(99,102,241,0.3); color: var(--text); border-radius: 8px; font-size: 10px; font-weight: 700; letter-spacing: 1px; cursor: pointer; }
+    .wa-panel { display: none; position: fixed; z-index: 20; inset: 58px 12px 76px; overflow: auto; background: #0a0d16; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 70px rgba(0,0,0,0.7); padding: 18px; }
+    .wa-panel.open { display: block; }
+    .wa-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+    .wa-head h2 { font-size: 13px; letter-spacing: 2px; }
+    .wa-head button { margin-left: auto; }
+    .wa-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px; }
+    .wa-card { border: 1px solid var(--border); background: var(--surface); border-radius: 10px; padding: 14px; min-width: 0; }
+    .wa-card h3 { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+    .wa-card p, .wa-note { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 6px 0; }
+    .wa-input, .wa-textarea, .wa-select { width: 100%; background: rgba(0,0,0,0.24); border: 1px solid var(--border); border-radius: 7px; color: var(--text); padding: 9px; margin: 4px 0 8px; font: inherit; font-size: 12px; outline: none; }
+    .wa-textarea { min-height: 76px; resize: vertical; }
+    .wa-input:focus, .wa-textarea:focus, .wa-select:focus { border-color: var(--accent); }
+    .wa-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+    .wa-actions .btn { padding: 8px 10px; font-size: 9px; }
+    .wa-secondary { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
+    .wa-danger { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.25); color: #fca5a5; }
+    .wa-result { padding: 8px; border-radius: 7px; background: rgba(0,0,0,0.22); font-size: 11px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 8px; }
+    .wa-contact { display: block; width: 100%; text-align: left; padding: 7px; color: var(--text); background: transparent; border: 0; border-bottom: 1px solid var(--border); cursor: pointer; font-size: 11px; }
+    .wa-contact:hover { background: var(--adim); }
+    .wa-history-item { padding: 7px 0; border-bottom: 1px solid var(--border); color: var(--muted); font-size: 10px; line-height: 1.4; }
+    #wa-call-audio { width: 100%; margin-top: 8px; }
+    @media (max-width: 700px) {
+      .wa-panel { inset: 54px 6px 70px; padding: 12px; }
+      .wa-grid { grid-template-columns: 1fr; }
+      .url { display: none; }
+    }
 
     /* ── FEED ── */
     main { flex: 1; overflow-y: auto; padding: 14px 16px 8px; display: flex; flex-direction: column; gap: 10px; }
@@ -138,11 +165,64 @@
   <header>
     <div class="logo"><em>J</em>ARVIS</div>
     <div class="pill" id="pill"><span class="dot"></span><span id="st">Connecting</span></div>
+    <button id="wa-open" onclick="waToggle(true)">WHATSAPP</button>
     <div class="enc-badge" id="enc">AES-256</div>
     <div class="spacer"></div>
     <div class="url">__IP__:__PORT__</div>
   </header>
   <main id="feed"></main>
+  <section id="wa-panel" class="wa-panel" role="dialog" aria-modal="true" aria-label="WhatsApp controls">
+    <div class="wa-head">
+      <h2>WHATSAPP AUTOMATION</h2>
+      <span class="wa-note">No message is sent without approval and a manual Send tap.</span>
+      <button class="btn wa-secondary" onclick="waToggle(false)">CLOSE</button>
+    </div>
+    <div id="wa-status" class="wa-result">Checking local WhatsApp status...</div>
+    <div class="wa-grid" style="margin-top:12px">
+      <section class="wa-card">
+        <h3>Contacts</h3>
+        <input id="wa-search" class="wa-input" placeholder="Search saved contacts">
+        <div class="wa-actions"><button class="btn wa-secondary" onclick="waSearchContacts()">SEARCH</button></div>
+        <div id="wa-contact-results" class="wa-result"></div>
+        <p>Add contacts manually. Numbers must include + and the country code; JARVIS does not read your address book.</p>
+        <input id="wa-new-name" class="wa-input" placeholder="Contact name">
+        <input id="wa-new-phone" class="wa-input" placeholder="+14155550123" inputmode="tel">
+        <div class="wa-actions"><button class="btn btn-send" onclick="waAddContact()">SAVE CONTACT</button></div>
+      </section>
+      <section class="wa-card">
+        <h3>Message preview</h3>
+        <input id="wa-recipient" class="wa-input" placeholder="Exact saved contact name">
+        <textarea id="wa-message" class="wa-textarea" maxlength="4096" placeholder="Exact message text"></textarea>
+        <div class="wa-note">Review the exact recipient and text below. Confirm opens a prefilled WhatsApp chat; you must press Send yourself.</div>
+        <div class="wa-actions"><button class="btn btn-send" onclick="waPreviewMessage()">PREVIEW MESSAGE</button></div>
+        <div id="wa-message-preview" class="wa-result" hidden></div>
+        <div id="wa-message-actions" class="wa-actions" hidden>
+          <button class="btn btn-send" onclick="waConfirmMessage()">CONFIRM &amp; OPEN CHAT</button>
+          <button class="btn wa-danger" onclick="waCancelMessage()">CANCEL</button>
+        </div>
+      </section>
+      <section class="wa-card">
+        <h3>AI call speech preview</h3>
+        <input id="wa-call-recipient" class="wa-input" placeholder="Exact saved contact name">
+        <textarea id="wa-call-message" class="wa-textarea" maxlength="2000" placeholder="Exact speech content"></textarea>
+        <select id="wa-call-voice" class="wa-select"></select>
+        <label class="wa-note" for="wa-call-speed">Speech speed</label>
+        <input id="wa-call-speed" class="wa-input" type="range" min="0.5" max="1.5" step="0.1" value="1">
+        <div class="wa-actions"><button id="wa-call-preview-button" class="btn btn-send" onclick="waPreviewCall()">PREVIEW SPEECH</button></div>
+        <div id="wa-call-preview" class="wa-result"></div>
+        <audio id="wa-call-audio" controls hidden></audio>
+        <div class="wa-actions">
+          <button id="wa-call-confirm" class="btn wa-secondary" onclick="waConfirmCall()" disabled>CALL UNAVAILABLE</button>
+          <button id="wa-call-cancel" class="btn wa-danger" onclick="waCancelCall()" disabled>CANCEL PREVIEW</button>
+        </div>
+      </section>
+      <section class="wa-card">
+        <h3>Recent activity</h3>
+        <div id="wa-history" class="wa-result">No activity loaded.</div>
+        <div class="wa-actions"><button class="btn wa-secondary" onclick="waLoadHistory()">REFRESH</button></div>
+      </section>
+    </div>
+  </section>
   <footer>
     <input id="inp" placeholder="Send a command to JARVIS…" autocomplete="off">
     <label class="btn-attach" for="file-inp" title="Send file">📎</label>
@@ -553,6 +633,288 @@
         if (w.readyState < 2) w.close();
       }
       _micIdle();
+    }
+
+    // ── Consent-gated WhatsApp controls ─────────────────────────────────────
+    let _waMessageRequest = null;
+    let _waCallRequest = null;
+    let _waAudioUrl = null;
+    let _waCallSupported = false;
+
+    async function waApi(path, options = {}) {
+      const response = await _authFetch(path, {
+        ...options,
+        headers: Object.assign({ 'Content-Type': 'application/json' }, options.headers || {})
+      });
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+      return data;
+    }
+
+    function waToggle(open) {
+      const panel = document.getElementById('wa-panel');
+      panel.classList.toggle('open', open);
+      panel.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (open) {
+        waLoadStatus();
+        waSearchContacts();
+        waLoadHistory();
+      }
+    }
+
+    async function waLoadStatus() {
+      const target = document.getElementById('wa-status');
+      try {
+        const status = await waApi('/api/whatsapp/status');
+        const messaging = status.messaging;
+        const calling = status.calling;
+        const speech = status.speech_preview;
+        _waCallSupported = Boolean(calling.supported);
+        const desktop = messaging.desktop_running === null
+          ? 'unknown'
+          : messaging.desktop_running ? 'running' : 'not detected';
+        target.textContent = `WhatsApp Desktop: ${desktop}. ${messaging.details} Calling: ${calling.details}`;
+        const confirm = document.getElementById('wa-call-confirm');
+        confirm.disabled = !_waCallSupported;
+        confirm.textContent = _waCallSupported ? 'CONFIRM CALL' : 'CALL UNAVAILABLE';
+        const voiceSelect = document.getElementById('wa-call-voice');
+        voiceSelect.replaceChildren();
+        speech.voices.forEach(voice => {
+          const option = document.createElement('option');
+          option.value = voice;
+          option.textContent = voice.replace('Neural', '').replaceAll('-', ' ');
+          voiceSelect.appendChild(option);
+        });
+        voiceSelect.value = speech.default_voice;
+        const speed = document.getElementById('wa-call-speed');
+        speed.min = speech.speed_min;
+        speed.max = speech.speed_max;
+        document.getElementById('wa-call-preview-button').disabled = !speech.available;
+        if (!speech.available) {
+          target.textContent += ' Speech preview requires the optional Edge TTS provider.';
+        }
+      } catch (error) {
+        target.textContent = error.message;
+      }
+    }
+
+    async function waSearchContacts() {
+      const target = document.getElementById('wa-contact-results');
+      try {
+        const q = encodeURIComponent(document.getElementById('wa-search').value.trim());
+        const contacts = await waApi(`/api/whatsapp/contacts?q=${q}`, { headers: {} });
+        target.replaceChildren();
+        if (!contacts.length) {
+          target.textContent = 'No saved contacts match.';
+          return;
+        }
+        contacts.forEach(contact => {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'wa-contact';
+          button.textContent = `${contact.name} — ${contact.phone}`;
+          button.onclick = () => {
+            document.getElementById('wa-recipient').value = contact.name;
+            document.getElementById('wa-call-recipient').value = contact.name;
+          };
+          target.appendChild(button);
+        });
+      } catch (error) {
+        target.textContent = error.message;
+      }
+    }
+
+    async function waAddContact() {
+      const target = document.getElementById('wa-contact-results');
+      try {
+        await waApi('/api/whatsapp/contacts', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('wa-new-name').value,
+            phone: document.getElementById('wa-new-phone').value
+          })
+        });
+        document.getElementById('wa-new-name').value = '';
+        document.getElementById('wa-new-phone').value = '';
+        target.textContent = 'Contact saved locally.';
+        await waSearchContacts();
+      } catch (error) {
+        target.textContent = error.message;
+      }
+    }
+
+    async function waPreviewMessage() {
+      const preview = document.getElementById('wa-message-preview');
+      try {
+        const result = await waApi('/api/whatsapp/messages/preview', {
+          method: 'POST',
+          body: JSON.stringify({
+            recipient: document.getElementById('wa-recipient').value,
+            message: document.getElementById('wa-message').value
+          })
+        });
+        _waMessageRequest = result.request_id;
+        preview.textContent =
+          `Recipient: ${result.recipient} (${result.phone})\n` +
+          `Action: ${result.action}\nExact message:\n${result.message}\n` +
+          'Status: Waiting for your confirmation. JARVIS will not press Send.';
+        preview.hidden = false;
+        document.getElementById('wa-message-actions').hidden = false;
+      } catch (error) {
+        preview.textContent = error.message;
+        preview.hidden = false;
+        document.getElementById('wa-message-actions').hidden = true;
+      }
+    }
+
+    async function waConfirmMessage() {
+      if (!_waMessageRequest) return;
+      const preview = document.getElementById('wa-message-preview');
+      try {
+        const result = await waApi('/api/whatsapp/messages/confirm', {
+          method: 'POST',
+          body: JSON.stringify({ request_id: _waMessageRequest })
+        });
+        preview.textContent = `${result.detail}\nStatus: ${result.status}. JARVIS did not send the message.`;
+        const link = document.createElement('a');
+        link.href = result.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Open this prefilled chat in this browser';
+        link.style.color = 'var(--accent)';
+        preview.appendChild(document.createElement('br'));
+        preview.appendChild(link);
+        _waMessageRequest = null;
+        document.getElementById('wa-message-actions').hidden = true;
+        await waLoadHistory();
+      } catch (error) {
+        preview.textContent = error.message;
+      }
+    }
+
+    async function waCancelMessage() {
+      if (!_waMessageRequest) return;
+      const preview = document.getElementById('wa-message-preview');
+      try {
+        const result = await waApi('/api/whatsapp/messages/cancel', {
+          method: 'POST',
+          body: JSON.stringify({ request_id: _waMessageRequest })
+        });
+        preview.textContent = `Message preview ${result.status}. Nothing was opened or sent.`;
+      } catch (error) {
+        preview.textContent = error.message;
+      }
+      _waMessageRequest = null;
+      document.getElementById('wa-message-actions').hidden = true;
+      await waLoadHistory();
+    }
+
+    async function waPreviewCall() {
+      const preview = document.getElementById('wa-call-preview');
+      const audio = document.getElementById('wa-call-audio');
+      try {
+        if (_waCallRequest) await waCancelCall();
+        const result = await waApi('/api/whatsapp/calls/preview', {
+          method: 'POST',
+          body: JSON.stringify({
+            recipient: document.getElementById('wa-call-recipient').value,
+            message: document.getElementById('wa-call-message').value,
+            voice: document.getElementById('wa-call-voice').value
+          })
+        });
+        _waCallRequest = result.request_id;
+        preview.textContent =
+          `Recipient: ${result.recipient} (${result.phone})\n` +
+          `State: ${result.state}\nExact speech:\n${result.spoken_text}\n\n` +
+          `Calling supported: ${result.call_supported ? 'yes' : 'no'}.\n${result.limitation}`;
+        document.getElementById('wa-call-cancel').disabled = false;
+        const response = await _authFetch('/api/whatsapp/calls/audio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            request_id: _waCallRequest,
+            voice: document.getElementById('wa-call-voice').value,
+            speed: Number(document.getElementById('wa-call-speed').value)
+          })
+        });
+        if (!response.ok) {
+          let error = {};
+          try { error = await response.json(); } catch (_) {}
+          throw new Error(error.error || `Audio preview failed (${response.status}).`);
+        }
+        if (_waAudioUrl) URL.revokeObjectURL(_waAudioUrl);
+        _waAudioUrl = URL.createObjectURL(await response.blob());
+        audio.src = _waAudioUrl;
+        audio.hidden = false;
+        await waLoadHistory();
+      } catch (error) {
+        preview.textContent = error.message;
+        audio.hidden = true;
+      }
+    }
+
+    async function waConfirmCall() {
+      if (!_waCallRequest || !_waCallSupported) return;
+      const spoken = document.getElementById('wa-call-preview').textContent;
+      if (!window.confirm(
+        `Confirm this call request?\n\n${spoken}\n\nThe configured adapter must support calling.`
+      )) {
+        await waCancelCall();
+        return;
+      }
+      try {
+        const result = await waApi('/api/whatsapp/calls/confirm', {
+          method: 'POST',
+          body: JSON.stringify({ request_id: _waCallRequest })
+        });
+        document.getElementById('wa-call-preview').textContent =
+          `Call state: ${result.state}\n${result.error || ''}`;
+        _waCallRequest = null;
+      } catch (error) {
+        document.getElementById('wa-call-preview').textContent = error.message;
+      }
+      document.getElementById('wa-call-cancel').disabled = true;
+      await waLoadHistory();
+    }
+
+    async function waCancelCall() {
+      if (!_waCallRequest) return;
+      try {
+        const result = await waApi('/api/whatsapp/calls/cancel', {
+          method: 'POST',
+          body: JSON.stringify({ request_id: _waCallRequest })
+        });
+        document.getElementById('wa-call-preview').textContent =
+          `Call preview cancelled. State: ${result.state}. No call was made.`;
+      } catch (error) {
+        document.getElementById('wa-call-preview').textContent = error.message;
+      }
+      _waCallRequest = null;
+      document.getElementById('wa-call-cancel').disabled = true;
+      await waLoadHistory();
+    }
+
+    async function waLoadHistory() {
+      const target = document.getElementById('wa-history');
+      try {
+        const events = await waApi('/api/whatsapp/history', { headers: {} });
+        target.replaceChildren();
+        if (!events.length) {
+          target.textContent = 'No WhatsApp activity yet.';
+          return;
+        }
+        events.forEach(event => {
+          const item = document.createElement('div');
+          item.className = 'wa-history-item';
+          item.textContent =
+            `${event.occurred_at} — ${event.communication_type} ${event.status} — ${event.name}` +
+            (event.error ? ` — ${event.error}` : '');
+          target.appendChild(item);
+        });
+      } catch (error) {
+        target.textContent = error.message;
+      }
     }
   </script>
 </body>

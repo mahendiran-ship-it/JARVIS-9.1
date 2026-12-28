@@ -149,9 +149,6 @@ def _desktop_send(app_name: str, receiver: str, message: str) -> str:
     time.sleep(0.3)
     return f"Message sent to {receiver} via {app_name}."
 
-def _send_whatsapp(receiver: str, message: str) -> str:
-    return _desktop_send("WhatsApp", receiver, message)
-
 def _send_telegram(receiver: str, message: str) -> str:
     return _desktop_send("Telegram", receiver, message)
 
@@ -213,7 +210,6 @@ def _send_messenger(receiver: str, message: str) -> str:
     return f"Message sent to {receiver} via Messenger."
 
 _PLATFORM_MAP = [
-    ({"whatsapp", "wp", "wapp"},              _send_whatsapp),
     ({"telegram", "tg"},                      _send_telegram),
     ({"instagram", "ig", "insta"},            _send_instagram),
     ({"signal"},                               _send_signal),
@@ -245,6 +241,21 @@ def send_message(
         return "Please specify a recipient."
     if not message_text:
         return "Please specify the message content."
+    normalized_platform = "".join(
+        character for character in platform.casefold().strip() if character.isalnum()
+    )
+    if (
+        "whatsapp" in normalized_platform
+        or "wapp" in normalized_platform
+        or normalized_platform in {"wp", "wa"}
+    ):
+        controller = getattr(player, "whatsapp_controller", None) if player else None
+        if controller is None:
+            return "WhatsApp messaging is unavailable because its controller is not initialized."
+        try:
+            return controller.request_voice_message(receiver, message_text)
+        except (LookupError, ValueError) as exc:
+            return str(exc)
     if not _PYAUTOGUI:
         return "PyAutoGUI is not installed — cannot control the desktop."
 
@@ -269,7 +280,11 @@ def send_message(
 # ── Tool declaration (auto-discovered by core/action_loader.py) ──────────────
 TOOL = {
     "name": "send_message",
-    "description": "Sends a text message via WhatsApp, Telegram, or other messaging platform.",
+    "description": (
+        "Prepares a message for a saved contact. WhatsApp messages require a contact match "
+        "and an on-screen confirmation; after confirmation, JARVIS opens a prefilled chat "
+        "and the user must press Send. Other supported platforms use the existing desktop flow."
+    ),
     "parameters": {
         "type": "OBJECT",
         "properties": {

@@ -111,15 +111,15 @@ class EdgeTTSEngine:
     def speak(self, text: str) -> None:
         loop = asyncio.new_event_loop()
         try:
-            audio_bytes = loop.run_until_complete(self._synth(text))
+            audio_bytes = loop.run_until_complete(self.synthesize(text))
         finally:
             loop.close()
         if audio_bytes:
             _play_audio_bytes(audio_bytes)
 
-    async def _synth(self, text: str) -> bytes:
+    async def synthesize(self, text: str, rate: str = "+0%") -> bytes:
         import edge_tts
-        comm = edge_tts.Communicate(text, self.voice)
+        comm = edge_tts.Communicate(text, self.voice, rate=rate)
         buf  = bytearray()
         async for chunk in comm.stream():
             if chunk["type"] == "audio":
