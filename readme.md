@@ -84,7 +84,7 @@ It's not just an assistant — it's an extension of your digital life.
 
 ### WhatsApp automation
 
-WhatsApp messaging is intentionally click-to-chat only: JARVIS previews the exact recipient and text, asks for confirmation, and leaves the final **Send** action to you. Personal WhatsApp voice calls are not supported by the current integration. See [the WhatsApp automation guide](docs/whatsapp-automation.md) for setup, privacy, and account limitations.
+WhatsApp messaging previews the exact recipient and text, asks for confirmation, and leaves the final **Send** action to you. Personal WhatsApp voice calls on Windows use desktop UI automation after confirmation and are limited by WhatsApp UI changes and virtual-audio setup. See [the WhatsApp automation guide](docs/whatsapp-automation.md) for setup, privacy, and account limitations.
 
 ---
 

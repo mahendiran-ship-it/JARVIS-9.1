@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import asyncio
+import platform
 from pathlib import Path
 
 from .call_engine import CallEngine, CallState
@@ -16,6 +18,7 @@ from .whatsapp_adapter import (
     WhatsAppCallError,
     WhatsAppCallUnsupported,
     WhatsAppDesktopAdapter,
+    PersonalWhatsAppCallAdapter,
 )
 
 CALL_DISCLOSURE = (
@@ -41,12 +44,43 @@ class WhatsAppController:
             self.pending,
             message_adapter or WhatsAppDesktopAdapter(),
         )
-        self.call_engine = CallEngine(
-            call_adapter or UnsupportedWhatsAppCallAdapter()
-        )
+        if call_adapter is not None:
+            selected_call_adapter = call_adapter
+        else:
+            try:
+                from memory.config_manager import get_whatsapp_call_output_device
+                call_output = get_whatsapp_call_output_device()
+            except Exception:
+                call_output = ""
+            if platform.system() == "Windows":
+                selected_call_adapter = PersonalWhatsAppCallAdapter(
+                    output_device_name=call_output
+                )
+            else:
+                selected_call_adapter = UnsupportedWhatsAppCallAdapter()
+        self.call_engine = CallEngine(selected_call_adapter)
         self.speech_engine = speech_engine or SpeechPreviewEngine()
 
     def status(self) -> dict:
+        try:
+            from memory.config_manager import get_whatsapp_call_output_device
+            configured_output = get_whatsapp_call_output_device()
+        except Exception:
+            configured_output = ""
+        try:
+            from .audio_bridge import find_virtual_routes, list_output_devices
+            virtual_routes = [
+                {
+                    "name": route.name,
+                    "available": route.available,
+                    "detail": route.detail,
+                }
+                for route in find_virtual_routes()
+            ]
+            output_devices = list_output_devices()
+        except Exception:
+            virtual_routes = []
+            output_devices = []
         return {
             "messaging": self.message_engine.adapter.status(),
             "calling": {
@@ -61,6 +95,16 @@ class WhatsAppController:
                 "default_voice": DEFAULT_PREVIEW_VOICE,
                 "speed_min": 0.5,
                 "speed_max": 1.5,
+            },
+            "audio_routing": {
+                "configured_output": configured_output,
+                "output_devices": output_devices,
+                "virtual_routes": virtual_routes,
+                "requirement": (
+                    "Install and configure a virtual audio cable or Voicemeeter. "
+                    "Choose its output here and set WhatsApp Desktop's microphone "
+                    "to the matching virtual input."
+                ),
             },
         }
 
@@ -186,13 +230,44 @@ class WhatsAppController:
                 contact.contact_id, "call", CallState.FAILED.value.lower(), str(exc)
             )
             raise
+        speech_delivered = False
+        audio_error = None
+        if state in {CallState.RINGING, CallState.CONNECTED}:
+            try:
+                audio = asyncio.run(
+                    self.speech_engine.synthesize(
+                        action.spoken_text,
+                        action.voice,
+                        1.0,
+                    )
+                )
+                deliver_speech = getattr(
+                    self.call_engine.adapter,
+                    "deliver_speech",
+                    None,
+                )
+                if state == CallState.CONNECTED and deliver_speech is not None:
+                    deliver_speech(audio)
+                    self.call_engine.update(request_id, CallState.SPEAKING)
+                    state = CallState.SPEAKING
+                    speech_delivered = True
+            except Exception as exc:
+                audio_error = str(exc)
+                if state == CallState.CONNECTED:
+                    self.call_engine.update(request_id, CallState.FAILED)
+                    state = CallState.FAILED
         self.contacts.record_communication(
             contact.contact_id, "call", state.value.lower()
         )
         return {
             "state": state.value,
-            "call_initiated": state in {CallState.RINGING, CallState.CONNECTED},
-            "error": None,
+            "call_initiated": state in {
+                CallState.RINGING,
+                CallState.CONNECTED,
+                CallState.SPEAKING,
+            },
+            "speech_delivered": speech_delivered,
+            "error": audio_error,
         }
 
     def cancel_call(self, request_id: str) -> dict:

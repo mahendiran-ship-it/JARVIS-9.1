@@ -24,6 +24,7 @@ from modules.whatsapp.speech_engine import SpeechPreviewEngine, SpeechPreviewErr
 from modules.whatsapp.whatsapp_adapter import (
     WhatsAppCallError,
     WhatsAppDesktopAdapter,
+    PersonalWhatsAppCallAdapter,
 )
 
 
@@ -174,6 +175,18 @@ def test_call_preview_includes_ai_disclosure_and_unsupported_call_fails_closed(t
     result = controller.confirm_call(preview["request_id"])
     assert result["state"] == CallState.FAILED.value
     assert result["call_initiated"] is False
+
+
+def test_personal_adapter_exposes_call_state_markers(monkeypatch):
+    adapter = PersonalWhatsAppCallAdapter(timeout_seconds=10)
+    monkeypatch.setattr(adapter, "_ui_text", lambda _window: "calling alex")
+    assert adapter._wait_for_call_ui(object(), 0.01) == "RINGING"
+
+    monkeypatch.setattr(adapter, "_ui_text", lambda _window: "end call mute speaker")
+    assert adapter._wait_for_call_ui(object(), 0.01) == "CONNECTED"
+
+    monkeypatch.setattr(adapter, "_ui_text", lambda _window: "call declined")
+    assert adapter._wait_for_call_ui(object(), 0.01) == "DECLINED"
 
 
 def test_call_preview_rejects_an_unavailable_voice_before_creating_a_request(tmp_path):

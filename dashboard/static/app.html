@@ -206,6 +206,9 @@
         <input id="wa-call-recipient" class="wa-input" placeholder="Exact saved contact name">
         <textarea id="wa-call-message" class="wa-textarea" maxlength="2000" placeholder="Exact speech content"></textarea>
         <select id="wa-call-voice" class="wa-select"></select>
+        <label class="wa-note" for="wa-call-output">Generated speech output (virtual cable/Voicemeeter)</label>
+        <select id="wa-call-output" class="wa-select"></select>
+        <div class="wa-actions"><button class="btn wa-secondary" onclick="waSaveAudioRoute()">SAVE AUDIO ROUTE</button></div>
         <label class="wa-note" for="wa-call-speed">Speech speed</label>
         <input id="wa-call-speed" class="wa-input" type="range" min="0.5" max="1.5" step="0.1" value="1">
         <div class="wa-actions"><button id="wa-call-preview-button" class="btn btn-send" onclick="waPreviewCall()">PREVIEW SPEECH</button></div>
@@ -690,10 +693,42 @@
         const speed = document.getElementById('wa-call-speed');
         speed.min = speech.speed_min;
         speed.max = speech.speed_max;
+        const audioRoute = status.audio_routing;
+        const outputSelect = document.getElementById('wa-call-output');
+        outputSelect.replaceChildren();
+        const defaultOption = document.createElement('option');
+        defaultOption.value = '';
+        defaultOption.textContent = 'System default / auto-detect one virtual route';
+        outputSelect.appendChild(defaultOption);
+        audioRoute.output_devices.forEach(deviceName => {
+          const option = document.createElement('option');
+          option.value = deviceName;
+          option.textContent = deviceName;
+          outputSelect.appendChild(option);
+        });
+        outputSelect.value = audioRoute.configured_output;
         document.getElementById('wa-call-preview-button').disabled = !speech.available;
         if (!speech.available) {
           target.textContent += ' Speech preview requires the optional Edge TTS provider.';
         }
+      } catch (error) {
+        target.textContent = error.message;
+      }
+    }
+
+    async function waSaveAudioRoute() {
+      const target = document.getElementById('wa-call-preview');
+      try {
+        const result = await waApi('/api/whatsapp/calls/audio-route', {
+          method: 'POST',
+          body: JSON.stringify({
+            output_device: document.getElementById('wa-call-output').value
+          })
+        });
+        target.textContent =
+          result.output_device
+            ? `Saved generated-speech output: ${result.output_device}. Set WhatsApp's microphone to the matching virtual input.`
+            : 'Cleared the output override. JARVIS will auto-detect one virtual route.';
       } catch (error) {
         target.textContent = error.message;
       }

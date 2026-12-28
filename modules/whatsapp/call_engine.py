@@ -33,7 +33,11 @@ _ALLOWED_TRANSITIONS = {
         CallState.INITIATING, CallState.DECLINED, CallState.FAILED,
     },
     CallState.INITIATING: {
-        CallState.RINGING, CallState.CONNECTED, CallState.NO_ANSWER, CallState.FAILED,
+        CallState.RINGING,
+        CallState.CONNECTED,
+        CallState.DECLINED,
+        CallState.NO_ANSWER,
+        CallState.FAILED,
     },
     CallState.RINGING: {
         CallState.CONNECTED, CallState.DECLINED, CallState.NO_ANSWER, CallState.FAILED,
@@ -81,6 +85,10 @@ class CallEngine:
             self._transition(request_id, CallState.RINGING)
         elif result == CallState.CONNECTED.value:
             self._transition(request_id, CallState.CONNECTED)
+        elif result == CallState.DECLINED.value:
+            self._transition(request_id, CallState.DECLINED)
+        elif result == CallState.NO_ANSWER.value:
+            self._transition(request_id, CallState.NO_ANSWER)
         else:
             self._transition(request_id, CallState.FAILED)
             raise WhatsAppCallError(f"Unsupported call adapter result: {result}")

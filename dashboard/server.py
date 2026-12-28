@@ -877,6 +877,24 @@ class DashboardServer:
                 headers={"Cache-Control": "no-store"},
             )
 
+        @app.post("/api/whatsapp/calls/audio-route")
+        async def whatsapp_call_audio_route(req: Request):
+            controller, error = _whatsapp(req)
+            if error:
+                return error
+            try:
+                body = await req.json()
+            except ValueError:
+                return JSONResponse({"error": "Invalid JSON body."}, status_code=400)
+            if not isinstance(body, dict):
+                return JSONResponse({"error": "Expected an audio route object."}, status_code=400)
+            name = str(body.get("output_device") or "").strip()
+            from memory.config_manager import save_whatsapp_call_output_device
+            save_whatsapp_call_output_device(name)
+            if hasattr(controller.call_engine.adapter, "output_device_name"):
+                controller.call_engine.adapter.output_device_name = name
+            return JSONResponse({"ok": True, "output_device": name})
+
         @app.post("/api/whatsapp/calls/confirm")
         async def whatsapp_call_confirm(req: Request):
             controller, error = _whatsapp(req)

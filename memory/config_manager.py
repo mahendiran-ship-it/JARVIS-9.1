@@ -323,6 +323,17 @@ def save_output_device(name: str) -> None:
     _patch_config(output_device=(name or "").strip())
 
 
+def get_whatsapp_call_output_device() -> str:
+    """Virtual or physical output JARVIS may route generated WhatsApp speech to."""
+    return (
+        load_api_keys().get("whatsapp_call_output_device", "") or ""
+    ).strip()
+
+
+def save_whatsapp_call_output_device(name: str) -> None:
+    _patch_config(whatsapp_call_output_device=(name or "").strip())
+
+
 def get_plugin_enabled(plugin_name: str) -> bool:
     """Plugins are enabled by default the moment they're discovered (opt-out model)."""
     return load_api_keys().get("plugins_enabled", {}).get(plugin_name, True)
