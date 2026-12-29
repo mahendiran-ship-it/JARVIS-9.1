@@ -168,6 +168,16 @@ class ContactManager:
                 (normalized,),
             ).fetchall()
             if not rows:
+                try:
+                    phone_e164 = normalize_phone(query)
+                except ValueError:
+                    phone_e164 = None
+                if phone_e164:
+                    rows = db.execute(
+                        "SELECT * FROM whatsapp_contacts WHERE phone_e164 = ?",
+                        (phone_e164,),
+                    ).fetchall()
+            if not rows:
                 rows = db.execute(
                     """
                     SELECT * FROM whatsapp_contacts

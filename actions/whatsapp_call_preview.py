@@ -57,15 +57,20 @@ TOOL = {
     "name": "whatsapp_call_preview",
     "description": (
         "Prepares and, only after an on-screen human confirmation, initiates a personal "
-        "WhatsApp Desktop voice call for a unique saved contact. It requires the exact "
-        "AI-disclosed speech text and reports UI automation limitations honestly."
+        "WhatsApp Desktop voice call for a saved contact. The recipient must be either "
+        "an exact saved contact name or the exact full international phone number saved "
+        "for that contact. It requires the exact AI-disclosed speech text and reports UI "
+        "automation limitations honestly."
     ),
     "parameters": {
         "type": "OBJECT",
         "properties": {
             "recipient": {
                 "type": "STRING",
-                "description": "Exact saved contact name; do not guess a contact or phone number.",
+                "description": (
+                    "Exact saved contact name, or exact full international phone number "
+                    "belonging to a saved contact. Unsaved numbers are not allowed."
+                ),
             },
             "message": {
                 "type": "STRING",

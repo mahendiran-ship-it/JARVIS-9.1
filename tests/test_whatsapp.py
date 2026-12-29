@@ -17,6 +17,7 @@ from modules.whatsapp.call_engine import CallState
 from modules.whatsapp.contact_manager import (
     AmbiguousContactError,
     ContactManager,
+    ContactNotFoundError,
 )
 from modules.whatsapp.controller import WhatsAppController
 from modules.whatsapp.permission_manager import PendingActionError, PendingActionStore
@@ -85,6 +86,63 @@ def test_contacts_require_international_numbers_and_resolve_ambiguity(tmp_path):
     assert contacts.resolve("Alex").name == "Alex"
     with pytest.raises(AmbiguousContactError):
         contacts.resolve("Al")
+
+
+def test_contact_resolves_by_exact_saved_phone_number(tmp_path):
+    contacts = ContactManager(tmp_path / "contacts.db")
+    contact = contacts.add_contact("Alex", "+14155550123")
+
+    assert contacts.resolve("+14155550123") == contact
+
+
+@pytest.mark.parametrize(
+    "phone_query",
+    [
+        "+1 415 555 0123",
+        "+1-415-555-0123",
+        "+1 (415) 555-0123",
+    ],
+)
+def test_contact_resolves_by_formatted_exact_saved_phone_number(
+    tmp_path, phone_query
+):
+    contacts = ContactManager(tmp_path / "contacts.db")
+    contact = contacts.add_contact("Alex", "+14155550123")
+
+    assert contacts.resolve(phone_query) == contact
+
+
+@pytest.mark.parametrize(
+    "phone_query",
+    [
+        "+14155550124",
+        "+1415555012",
+    ],
+)
+def test_contact_resolution_never_partially_matches_phone_numbers(
+    tmp_path, phone_query
+):
+    contacts = ContactManager(tmp_path / "contacts.db")
+    contacts.add_contact("Alex", "+14155550123")
+
+    with pytest.raises(ContactNotFoundError):
+        contacts.resolve(phone_query)
+
+
+@pytest.mark.parametrize(
+    "invalid_query",
+    [
+        "4155550123",
+        "+1ABC5550123",
+        "+123",
+    ],
+)
+def test_invalid_phone_formats_do_not_resolve_contacts(tmp_path, invalid_query):
+    contacts = ContactManager(tmp_path / "contacts.db")
+    contacts.add_contact("Alex", "+14155550123")
+
+    with pytest.raises(ContactNotFoundError):
+        contacts.resolve(invalid_query)
 
 
 def test_message_opens_prefilled_chat_only_after_confirmation(tmp_path):
